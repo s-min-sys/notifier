@@ -3,7 +3,7 @@ package config
 import (
 	"sync"
 
-	"github.com/GizmoVault/gotools/configx"
+	"github.com/GizmoVault/goadapters/configx"
 )
 
 type Config struct {

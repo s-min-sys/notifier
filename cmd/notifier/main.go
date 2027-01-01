@@ -1,7 +1,7 @@
 package main
 
 import (
-	"github.com/GizmoVault/gotools/base/logx"
+	"github.com/GizmoVault/gobare/base/logx"
 	"github.com/s-min-sys/notifier/v2/internal/config"
 	"github.com/s-min-sys/notifier/v2/internal/server"
 )

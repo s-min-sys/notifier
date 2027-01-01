@@ -3,13 +3,10 @@ package server
 import (
 	"encoding/json"
 	"fmt"
-	"net"
-	"net/http"
 	"sync"
-	"time"
 
-	"github.com/GizmoVault/gotools/base/errorx"
-	"github.com/GizmoVault/gotools/base/logx"
+	"github.com/GizmoVault/gobare/base/errorx"
+	"github.com/GizmoVault/gobare/base/logx"
 	"github.com/gin-gonic/gin"
 	sharepkg "github.com/s-min-sys/notifier-share/v2/pkg"
 	"github.com/s-min-sys/notifier-share/v2/pkg/model"
@@ -52,22 +49,16 @@ func (s *Server) init() {
 		s.allSenders = append(s.allSenders, model.SenderBy(sender))
 	}
 
-	s.wg.Add(1)
-
-	go s.httpServerRoutine()
-}
-
-func (s *Server) httpServerRoutine() {
-	defer s.wg.Done()
-
-	sharepkg.RunCommandServer[model.TextMessage](s.cfg.Listens, "", s, s, s.logger)
+	s.wg.Go(func() {
+		sharepkg.RunCommandServer[model.TextMessage](s.cfg.Listens, "", s, nil, s.logger)
+	})
 }
 
 func (s *Server) Wait() {
 	s.wg.Wait()
 }
 
-func (s *Server) SendTextMessage(req *model.TextMessage, _ sharepkg.Storage) (code errorx.Code, msg string) {
+func (s *Server) SendTextMessage(req *model.TextMessage, _ sharepkg.Storage) (err error) {
 	if req.SenderBy != model.SenderByAll {
 		return s.sendTextMessage(req)
 	}
@@ -79,101 +70,190 @@ func (s *Server) SendTextMessage(req *model.TextMessage, _ sharepkg.Storage) (co
 	for _, sender := range s.allSenders {
 		req.SenderBy = sender
 
-		code, msg = s.sendTextMessage(req)
-		m[string(sender)] = fmt.Sprintf("%d: %s", code, msg)
-
-		if code != errorx.CodeSuccess {
+		err = s.sendTextMessage(req)
+		if err != nil {
 			errorCount++
 		}
+
+		ce := errorx.FromError(err)
+
+		m[string(sender)] = fmt.Sprintf("%d: %s", ce.Code(), ce.GetMsg())
 	}
 
 	if errorCount == 0 {
-		return errorx.CodeSuccess, ""
+		return nil
 	}
 
 	d, _ := json.Marshal(m)
 
-	return errorx.CodeErrInternal, string(d)
+	return errorx.NewEx(errorx.CodeErrFail, string(d))
 }
 
-func (s *Server) sendTextMessage(req *model.TextMessage) (errorx.Code, string) {
-	senderReq := &model.TextMessage{
-		SendMessageTarget: model.SendMessageTarget{
-			SenderBy: req.SenderBy,
-			BizCode:  req.BizCode,
-			ToType:   req.ToType,
-			To:       req.To,
-			FindOpts: req.FindOpts,
-		},
-		Text: req.Text,
+func (s *Server) sendTextMessage(req *model.TextMessage) (err error) {
+	if req.SenderBy == model.SenderByAll {
+		return errorx.New(errorx.CodeErrInvalidState)
 	}
 
-	return s.trans(req.SenderBy, sharepkg.URLSendTextMessage, senderReq.ToJSONBytes(), nil)
+	senderReq := &model.TextMessage{
+		SenderBy: req.SenderBy,
+		BizCode:  req.BizCode,
+		ToType:   req.ToType,
+		To:       req.To,
+		FindOpts: req.FindOpts,
+		Text:     req.Text,
+	}
+
+	err = s.trans(req.SenderBy, sharepkg.URLSendTextMessage, senderReq.ToJSONBytes(), nil)
+	if err == nil {
+		s.logger.Info("send text message success", logx.StringField("sendBy", string(req.SenderBy)))
+	} else {
+		s.logger.Error("send text message failed", logx.StringField("sendBy", string(req.SenderBy)),
+			logx.ErrorField(err))
+	}
+
+	return err
 }
 
 func (s *Server) RegisterHandlers(_ *gin.RouterGroup) {
 
 }
 
-func (s *Server) getOrCreateClientForSenderID(senderID model.SenderBy) (cli *http.Client, senderURL, errMsg string) {
-	senderURL, ok := s.cfg.Senders[string(senderID)]
-	if !ok {
-		errMsg = fmt.Sprintf("no url for the %s", senderID)
+//
+//
+//
 
+func (s *Server) dispatch4Error[T model.SendByGetterSetter](fn func(req T, storage sharepkg.Storage) error, req T,
+	storage sharepkg.Storage) error {
+	if req.GetSenderBy() != model.SenderByAll {
+		return fn(req, storage)
+	}
+
+	var errorCount int
+
+	m := make(map[string]string)
+
+	for _, sender := range s.allSenders {
+		req.SetSenderBy(sender)
+
+		err := fn(req, storage)
+		if err != nil {
+			errorCount++
+		}
+
+		ce := errorx.FromError(err)
+
+		m[string(sender)] = fmt.Sprintf("%d: %s", ce.Code(), ce.GetMsg())
+	}
+
+	if errorCount == 0 {
+		return nil
+	}
+
+	d, _ := json.Marshal(m)
+
+	return errorx.NewEx(errorx.CodeErrFail, string(d))
+}
+
+func (s *Server) dispatch4ErrorD[T model.SendByGetterSetter, D model.SendBySetter](
+	fn func(req T, storage sharepkg.Storage) (ds []D, err error),
+	req T,
+	storage sharepkg.Storage,
+) (ds []D, err error) {
+	if req.GetSenderBy() != model.SenderByAll {
+		return fn(req, storage)
+	}
+
+	var errorCount int
+
+	m := make(map[string]string)
+
+	for _, sender := range s.allSenders {
+		req.SetSenderBy(sender)
+
+		var cDs []D
+		cDs, err = fn(req, storage)
+		if err != nil {
+			errorCount++
+		} else {
+			for idx := range cDs {
+				cDs[idx].SetSenderBy(sender)
+
+				ds = append(ds, cDs[idx])
+			}
+		}
+
+		ce := errorx.FromError(err)
+
+		m[string(sender)] = fmt.Sprintf("%d: %s", ce.Code(), ce.GetMsg())
+	}
+
+	if errorCount == 0 {
 		return
 	}
 
-	i, ok := s.senders.Load(senderID)
-	if !ok {
-		i, _ = s.senders.LoadOrStore(senderID, &http.Client{
-			Transport: &http.Transport{
-				Proxy: http.ProxyFromEnvironment,
-				DialContext: (&net.Dialer{
-					Timeout:   30 * time.Second,
-					KeepAlive: 30 * time.Second,
-				}).DialContext,
-				TLSHandshakeTimeout: 10 * time.Second,
-			},
-			Timeout: 5 * time.Second,
-		})
-	}
+	d, _ := json.Marshal(m)
 
-	cli, ok = i.(*http.Client)
-	if !ok {
-		errMsg = "cached instance not http client"
-
-		s.senders.Delete(senderID)
-
-		return
+	if errorCount == len(s.allSenders) {
+		err = errorx.NewEx(errorx.CodeErrFail, string(d))
+	} else {
+		err = errorx.NewEx(errorx.CodeErrPartSuccess, string(d))
 	}
 
 	return
 }
 
-//
-// Storage
-//
+func (s *Server) AddAdminUser(req *model.AdminUserAdd, storage sharepkg.Storage) error {
+	return s.dispatch4Error(s.addAdminUser, req, storage)
+}
 
-func (s *Server) AddAdminUser(req *model.AdminUserAdd) (code errorx.Code, msg string) {
+func (s *Server) addAdminUser(req *model.AdminUserAdd, _ sharepkg.Storage) error {
+	if req.SenderBy == model.SenderByAll {
+		return errorx.New(errorx.CodeErrInvalidState)
+	}
+
 	return s.trans(req.SenderBy, sharepkg.URLAddAdminUser, req.ToJSONBytes(), nil)
 }
 
-func (s *Server) GetAdminUsers(req *model.AdminUserGet) (users []model.UserG, code errorx.Code, msg string) {
-	code, msg = s.trans(req.SenderBy, sharepkg.URLGetAdminUsers, req.ToJSONBytes(), &users)
+func (s *Server) GetAdminUsers(req *model.AdminUserGet, storage sharepkg.Storage) (users []*model.UserG, err error) {
+	return s.dispatch4ErrorD(s.getAdminUsers, req, storage)
+}
+
+func (s *Server) getAdminUsers(req *model.AdminUserGet, _ sharepkg.Storage) (users []*model.UserG, err error) {
+	if req.SenderBy == model.SenderByAll {
+		err = errorx.New(errorx.CodeErrInvalidState)
+
+		return
+	}
+
+	err = s.trans(req.SenderBy, sharepkg.URLGetAdminUsers, req.ToJSONBytes(), &users)
 
 	return
 }
 
-func (s *Server) FilterSenderTargets(_ model.SendMessageTarget) []model.SenderTarget {
-	return nil
+func (s *Server) AddUser(req *model.UserAdd, storage sharepkg.Storage) error {
+	return s.dispatch4Error(s.addUser, req, storage)
 }
 
-func (s *Server) FindUser(_ string, _ int) (*model.User, error) {
-	return nil, errorx.ErrUnimplemented
+func (s *Server) addUser(req *model.UserAdd, _ sharepkg.Storage) error {
+	if req.SenderBy == model.SenderByAll {
+		return errorx.New(errorx.CodeErrInvalidState)
+	}
+
+	return s.trans(req.SenderBy, sharepkg.URLAddUser, req.ToJSONBytes(), nil)
 }
 
-func (s *Server) AddUser(_ model.User) (err error) {
-	err = errorx.ErrUnimplemented
+func (s *Server) GetUsers(req *model.UserGet, storage sharepkg.Storage) (users []*model.UserG, err error) {
+	return s.dispatch4ErrorD(s.getUsers, req, storage)
+}
+
+func (s *Server) getUsers(req *model.UserGet, _ sharepkg.Storage) (users []*model.UserG, err error) {
+	if req.SenderBy == model.SenderByAll {
+		err = errorx.New(errorx.CodeErrInvalidState)
+
+		return
+	}
+
+	err = s.trans(req.SenderBy, sharepkg.URLGetUsers, req.ToJSONBytes(), &users)
 
 	return
 }
