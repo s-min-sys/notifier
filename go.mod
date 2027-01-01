@@ -6,7 +6,7 @@ require (
 	github.com/GizmoVault/goadapters v0.0.0-20270101094554-2422858367ff
 	github.com/GizmoVault/gobare v0.0.0-20270101094435-bc99d007dc0d
 	github.com/gin-gonic/gin v1.13.0
-	github.com/s-min-sys/notifier-share/v2 v2.0.1
+	github.com/s-min-sys/notifier-share/v2 v2.0.2
 )
 
 require (
@@ -47,8 +47,8 @@ require (
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
 
-replace github.com/GizmoVault/gobare => ../../GizmoVault/gobare
-
-replace github.com/GizmoVault/goadapters => ../../GizmoVault/goadapters
-
-replace github.com/s-min-sys/notifier-share/v2 => ../notifier-share
+//replace github.com/GizmoVault/gobare => ../../GizmoVault/gobare
+//
+//replace github.com/GizmoVault/goadapters => ../../GizmoVault/goadapters
+//
+//replace github.com/s-min-sys/notifier-share/v2 => ../notifier-share

@@ -1,3 +1,7 @@
+github.com/GizmoVault/goadapters v0.0.0-20270101094554-2422858367ff h1:S8aM7HfhtRbQbsz1TCyNnCeP63fTvm14tOT6HaCDqpY=
+github.com/GizmoVault/goadapters v0.0.0-20270101094554-2422858367ff/go.mod h1:3CqLVocoOg9HqCXwx82eg4uR90DPcM28z5ryOprascE=
+github.com/GizmoVault/gobare v0.0.0-20270101094435-bc99d007dc0d h1:SqiZFZb2tERdu5metBHVk1k7jrwDWz86/UFdu8bETcc=
+github.com/GizmoVault/gobare v0.0.0-20270101094435-bc99d007dc0d/go.mod h1:9T9FCUuK115MRqgi2oHG28T4ktbFd2caXEm2KlAx85I=
 github.com/bytedance/gopkg v0.1.4 h1:oZnQwnX82KAIWb7033bEwtxvTqXcYMxDBaQxo5JJHWM=
 github.com/bytedance/gopkg v0.1.4/go.mod h1:v1zWfPm21Fb+OsyXN2VAHdL6TBb2L88anLQgdyje6R4=
 github.com/bytedance/sonic v1.15.2 h1:90H+rcF/FwLXwfB1cudOLq/je83n683Utf4Cbp0xHCo=
@@ -67,6 +71,8 @@ github.com/quic-go/quic-go v0.60.0 h1:xcQioE8OM66UQLeUMHltK1CCcOu3JbVB4JAQdDQSB+
 github.com/quic-go/quic-go v0.60.0/go.mod h1:wpKpjmPpftl30sL6pFh7REVpjbcCVy4zt2vDyK1TuJk=
 github.com/rogpeppe/go-internal v1.10.0 h1:TMyTOH3F/DB16zRVcYyreMH6GnZZrwQVAoYjRBZyWFQ=
 github.com/rogpeppe/go-internal v1.10.0/go.mod h1:UQnix2H7Ngw/k4C5ijL5+65zddjncjaFoBhdsK/akog=
+github.com/s-min-sys/notifier-share/v2 v2.0.2 h1:Z8PIoZwPt6hmn+pxsGyusDCcWCaUOaMwnTce6hpIP6E=
+github.com/s-min-sys/notifier-share/v2 v2.0.2/go.mod h1:wSRJqZSEmHQkggO+B6zQf49Mvm+seL+HOxg0HOLUkKA=
 github.com/stretchr/objx v0.1.0/go.mod h1:HFkY916IF+rwdDfMAkV7OtwuqBVzrE8GR6GFx+wExME=
 github.com/stretchr/objx v0.4.0/go.mod h1:YvHI0jy2hoMjB+UWwv71VJQ9isScKT/TqJzVSSt89Yw=
 github.com/stretchr/objx v0.5.0/go.mod h1:Yh+to48EsGEfYuaHDzXPcE3xhTkx73EhmCGUpEOglKo=
